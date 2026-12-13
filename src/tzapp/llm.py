@@ -87,12 +87,17 @@ def _complete_json(system: str, user: str) -> dict:
             timeout=llm_timeout(),
         )
         response.raise_for_status()
-        content = response.json()["message"]["content"]
-    except (requests.RequestException, KeyError, ValueError) as exc:
+        message = response.json().get("message") or {}
+        content = message.get("content")
+        if content is None:
+            content = message.get("thinking") or ""
+        if not isinstance(content, str):
+            content = json.dumps(content, ensure_ascii=False)
+    except (requests.RequestException, KeyError, ValueError, TypeError) as exc:
         raise LLMError(MODEL_UNAVAILABLE) from exc
     try:
         parsed = _parse_json(content)
-    except json.JSONDecodeError as exc:
+    except (json.JSONDecodeError, TypeError, ValueError) as exc:
         raise LLMError(MODEL_UNAVAILABLE) from exc
     if not isinstance(parsed, dict):
         raise LLMError(MODEL_UNAVAILABLE)

@@ -73,6 +73,8 @@ def run_classifier(session_id: str):
     _require_id(session_id)
     _mark(session_id, "classifier")
     detective = _agent_blob(session_id).get("detective") or {}
+    if not isinstance(detective, dict):
+        detective = {}
     try:
         data = complete_json(
             "Ты классификатор действий. Раздели операции на ручные и уже механизированные. "
@@ -80,13 +82,14 @@ def run_classifier(session_id: str):
             "Верни JSON: manual (массив), mechanized (массив).",
             json.dumps(detective, ensure_ascii=False)[:FACTS_LIMIT],
         )
+        manual = _strings(data.get("manual")) or _strings(detective.get("manualOperations"))
         classified = {
-            "manual": _strings(data.get("manual")) or detective.get("manualOperations") or [],
+            "manual": manual,
             "mechanized": _strings(data.get("mechanized")),
         }
         warning = ""
     except LLMError as exc:
-        classified = {"manual": detective.get("manualOperations") or [], "mechanized": []}
+        classified = {"manual": _strings(detective.get("manualOperations")), "mechanized": []}
         warning = str(exc)
     _save_agent(session_id, "classifier", classified, warning)
     return get_session(session_id)
@@ -289,30 +292,34 @@ def _require_ready(session_id: str) -> None:
     _require_id(session_id)
     with connection() as con:
         row = _row(con, session_id)
-    if row["status"] == "interview":
-        left = len(QUESTIONS) - row["question_index"]
+        status = row["status"]
+        index = row["question_index"]
+    if status == "interview":
+        left = len(QUESTIONS) - index
         raise SessionError(f"Сначала ответьте на оставшиеся вопросы: {left}")
 
 
 def _slots(session_id: str) -> dict:
     with connection() as con:
         row = _row(con, session_id)
-    return json.loads(row["slots_json"])
+        raw = row["slots_json"]
+    return json.loads(raw)
 
 
 def _parameters(session_id: str) -> list[dict]:
     with connection() as con:
         row = _row(con, session_id)
-    return json.loads(row["parameters_json"])
+        raw = row["parameters_json"]
+    return json.loads(raw)
 
 
 def _agent_blob(session_id: str) -> dict:
     with connection() as con:
         row = _row(con, session_id)
-    raw = row["agent_json"] if "agent_json" in row.keys() else "{}"  # noqa: SIM118
+        raw = row["agent_json"] if "agent_json" in row.keys() else "{}"  # noqa: SIM118
     try:
         data = json.loads(raw or "{}")
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, TypeError):
         return {}
     return data if isinstance(data, dict) else {}
 
