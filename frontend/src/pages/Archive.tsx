@@ -1,110 +1,147 @@
-import { Table, Title, Badge, Button, Group, Loader, Text } from '@mantine/core'
+import { useState } from 'react'
+import {
+  Alert,
+  Badge,
+  Button,
+  Group,
+  Loader,
+  Paper,
+  Stack,
+  Table,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { modals } from '@mantine/modals'
 import { notifications } from '@mantine/notifications'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { tzApi } from '../api/tz'
-import type { Tz } from '../types'
-import { TzForm } from '../components/TzForm'
-
-const priorityColor: Record<Tz['priority'], string> = {
-  low: 'gray',
-  medium: 'blue',
-  high: 'red',
-}
+import { useNavigate } from 'react-router-dom'
+import { errorMessage, projectsApi } from '../api/client'
+import { formatDate } from '../utils'
 
 export function Archive() {
-  const qc = useQueryClient()
-  const [editing, setEditing] = useState<Tz | null>(null)
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [search, setSearch] = useState('')
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['tz'],
-    queryFn: tzApi.list,
-  })
-
-  const update = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: any }) =>
-      tzApi.update(id, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tz'] })
-      setEditing(null)
-      notifications.show({ message: 'Обновлено', color: 'green' })
-    },
+  const projects = useQuery({
+    queryKey: ['projects', search],
+    queryFn: () => projectsApi.list(search.trim() || undefined),
   })
 
   const remove = useMutation({
-    mutationFn: (id: number) => tzApi.remove(id),
+    mutationFn: (id: number) => projectsApi.remove(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tz'] })
-      notifications.show({ message: 'Удалено', color: 'red' })
+      queryClient.invalidateQueries({ queryKey: ['projects'] })
+      notifications.show({ message: 'Проект удалён', color: 'green' })
+    },
+    onError: error => {
+      notifications.show({ message: errorMessage(error), color: 'red' })
     },
   })
 
-  const confirmDelete = (id: number) =>
+  const confirmRemove = (id: number, name: string) => {
     modals.openConfirmModal({
-      title: 'Удалить заявку?',
-      children: <Text>Действие необратимо.</Text>,
+      title: 'Удалить проект?',
+      children: (
+        <Text size="sm">
+          Проект «{name}» будет удалён вместе с диалогами и сгенерированными ТЗ.
+          Действие необратимо.
+        </Text>
+      ),
       labels: { confirm: 'Удалить', cancel: 'Отмена' },
       confirmProps: { color: 'red' },
       onConfirm: () => remove.mutate(id),
     })
-
-  if (isLoading) return <Loader mt="xl" />
+  }
 
   return (
-    <>
-      <Title order={2} mb="md">Архив технических заданий</Title>
+    <Stack gap="lg">
+      <Group justify="space-between" align="flex-end">
+        <div>
+          <Title order={2}>Архив проектов</Title>
+          <Text c="dimmed" mt={4}>
+            Все проекты, документы и версии технических заданий
+          </Text>
+        </div>
+        <Button onClick={() => navigate('/create')}>Новый проект</Button>
+      </Group>
 
-      <Table striped highlightOnHover>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>ID</Table.Th>
-            <Table.Th>Процесс</Table.Th>
-            <Table.Th>URL</Table.Th>
-            <Table.Th>Приоритет</Table.Th>
-            <Table.Th>Дата</Table.Th>
-            <Table.Th />
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {data?.map(tz => (
-            <Table.Tr key={tz.id}>
-              <Table.Td>{tz.id}</Table.Td>
-              <Table.Td>{tz.processName}</Table.Td>
-              <Table.Td>{tz.targetUrl}</Table.Td>
-              <Table.Td>
-                <Badge color={priorityColor[tz.priority]}>{tz.priority}</Badge>
-              </Table.Td>
-              <Table.Td>{tz.createdAt}</Table.Td>
-              <Table.Td>
-                <Group gap="xs">
-                  <Button size="xs" onClick={() => setEditing(tz)}>
-                    Изменить
-                  </Button>
-                  <Button
-                    size="xs"
-                    color="red"
-                    variant="light"
-                    onClick={() => confirmDelete(tz.id)}
-                  >
-                    Удалить
-                  </Button>
-                </Group>
-              </Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
+      <TextInput
+        placeholder="Поиск по названию или описанию"
+        value={search}
+        onChange={event => setSearch(event.currentTarget.value)}
+        maw={420}
+      />
 
-      {editing && (
-        <TzForm
-          initial={editing}
-          loading={update.isPending}
-          onSubmit={data => update.mutate({ id: editing.id, data })}
-          onCancel={() => setEditing(null)}
-          title={`Редактировать #${editing.id}`}
-        />
+      {projects.isLoading && <Loader />}
+      {projects.isError && (
+        <Alert color="red" title="Не удалось загрузить проекты">
+          {errorMessage(projects.error)}
+        </Alert>
       )}
-    </>
+
+      {projects.data && projects.data.length === 0 && (
+        <Paper withBorder p="lg">
+          <Text c="dimmed">Проекты не найдены.</Text>
+        </Paper>
+      )}
+
+      {projects.data && projects.data.length > 0 && (
+        <Paper withBorder radius="md">
+          <Table highlightOnHover verticalSpacing="sm">
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Проект</Table.Th>
+                <Table.Th>Заказчик</Table.Th>
+                <Table.Th>Документы</Table.Th>
+                <Table.Th>Диалоги</Table.Th>
+                <Table.Th>Обновлён</Table.Th>
+                <Table.Th />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {projects.data.map(project => (
+                <Table.Tr key={project.id}>
+                  <Table.Td>
+                    <Text fw={500}>{project.name}</Text>
+                    <Text size="xs" c="dimmed" lineClamp={1} maw={360}>
+                      {project.description || 'Без описания'}
+                    </Text>
+                  </Table.Td>
+                  <Table.Td>{project.customer || '—'}</Table.Td>
+                  <Table.Td>
+                    <Badge variant="light">{project.documentCount}</Badge>
+                  </Table.Td>
+                  <Table.Td>
+                    <Badge variant="light" color="grape">
+                      {project.sessionCount}
+                    </Badge>
+                  </Table.Td>
+                  <Table.Td>
+                    <Text size="sm">{formatDate(project.updatedAt)}</Text>
+                  </Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" justify="flex-end" wrap="nowrap">
+                      <Button size="xs" onClick={() => navigate(`/projects/${project.id}`)}>
+                        Открыть
+                      </Button>
+                      <Button
+                        size="xs"
+                        color="red"
+                        variant="subtle"
+                        onClick={() => confirmRemove(project.id, project.name)}
+                      >
+                        Удалить
+                      </Button>
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Paper>
+      )}
+    </Stack>
   )
 }

@@ -216,5 +216,7 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# Streamlit
-.streamlit/secrets.toml
+# Application data (SQLite, uploads, generated TZ)
+data/
+tests/.tmp/
+

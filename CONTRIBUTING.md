@@ -31,17 +31,25 @@
 - `chore:` рутина
 - `test:` тесты
 
-## Как работать с сайтом
+## Как запустить проект
+
 1. Активировать виртуальное окружение:
-    .venv\Scripts\activate
-2. Запустить сервер:
-    uvicorn src.ui.main:app --reload --port 8000
-3. Создать второй терминал
-4. Перейти в папку с фронтендом:
-    cd frontend
-5. Запустить React:
-    npm run dev
-6. Открыть сам сайт:
-    Local: http://localhost:5173/
-7. Прервать все процессы:
-    Cntrl + C - в каждом терминале
+    `.venv\Scripts\Activate.ps1`
+2. Установить зависимости:
+    `pip install -r requirements-dev.txt`
+3. Скопировать `.env.example` в `.env` и при необходимости указать `LLM_PROVIDER=mock`
+4. Запустить backend:
+    `uvicorn src.main:app --reload --port 8000`
+5. Создать второй терминал, перейти в `frontend` и запустить React:
+    `npm run dev`
+6. Открыть сайт: <http://localhost:5173/>
+7. Прервать процессы: `Ctrl + C` в каждом терминале
+
+## Проверки перед PR
+
+```bash
+ruff check src tests scripts
+mypy src
+pytest -q
+cd frontend && npm run lint && npm run build
+```

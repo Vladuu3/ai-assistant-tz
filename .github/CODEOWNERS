@@ -1,16 +1,30 @@
 # По умолчанию — тимлид
 * @PoliaP
 
-# Код
-/src/ @Chaizly @XXIEnD
+# Backend
+/src/ @XXIEnD @Chaizly
+/src/api/ @XXIEnD
 /src/parsers/ @XXIEnD
-/src/llm/ @Chaizly
-/src/dialogue/ @Chaizly
-/src/structuring/ @Chaizly
-/src/generator/ @XXIEnD
-/src/anonymizer/ @vlad_username
-/src/ui/ @Chaizly
+/src/services/ @Chaizly @XXIEnD
+/src/services/generator.py @XXIEnD
+/src/services/dialogue.py @Chaizly
+/src/services/structuring.py @Chaizly
+/src/services/llm.py @Chaizly
+/src/services/prompts.py @Chaizly
+/src/services/samples.py @PoliaP
+/src/services/documents.py @XXIEnD
+
+# Frontend
+/frontend/ @Chaizly
+
+# Tests, CI, infra
 /tests/ @vlad_username
-/prompts/ @Chaizly @XXIEnD
+/scripts/ @XXIEnD
+/.github/ @vlad_username
+Dockerfile @XXIEnD
+docker-compose.yml @XXIEnD
+
+# Docs
 /docs/ @PoliaP
-/n8n/ @Chaizly
+README.md @PoliaP
+CONTRIBUTING.md @PoliaP

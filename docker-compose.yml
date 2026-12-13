@@ -1,39 +1,66 @@
-version: '3.8'
-
 services:
-  n8n:
-    image: n8nio/n8n:latest
-    container_name: tz_n8n
-    ports:
-      - "5678:5678"
-    volumes:
-      - n8n_data:/home/node/.n8n
-      - ./src/n8n/workflows:/workflows
-    environment:
-      - N8N_BASIC_AUTH_ACTIVE=false
-    depends_on:
-      - ollama
-      - python-parser
-    restart: unless-stopped
-
   ollama:
-    image: ollama/ollama
+    image: ollama/ollama:latest
     container_name: tz_ollama
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - ollama_data:/root/.ollama
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
 
-  python-parser:
-    build: ./src/python
-    container_name: tz_python
+  # Pulls the configured model once so the first request does not fail.
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: tz_ollama_init
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama pull ${OLLAMA_MODEL:-qwen2.5:3b}"]
+    restart: "no"
+
+  backend:
+    build: .
+    container_name: tz_backend
+    environment:
+      APP_ENV: production
+      LOG_LEVEL: INFO
+      DATABASE_URL: sqlite:////data/app.db
+      STORAGE_DIR: /data/storage
+      LLM_PROVIDER: ollama
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      LLM_NUM_CTX: ${LLM_NUM_CTX:-8192}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-180}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20}
+      CORS_ORIGINS: http://localhost:8080
+    volumes:
+      - app_data:/data
     ports:
-      - "5000:5000"
-    volumes: 
-      - ./src/python:/app
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: tz_frontend
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
-  n8n_data:
   ollama_data:
+  app_data:
