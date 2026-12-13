@@ -1,3 +1,5 @@
+"""Отдельный сервис парсера. Рабочий API ассистента: uvicorn src.ui.main:app."""
+
 import os
 import tempfile
 from fastapi import FastAPI, UploadFile, File, HTTPException

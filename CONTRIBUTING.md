@@ -32,16 +32,11 @@
 - `test:` тесты
 
 ## Как работать с сайтом
-1. Активировать виртуальное окружение:
-    .venv\Scripts\activate
-2. Запустить сервер:
-    uvicorn src.ui.main:app --reload --port 8000
-3. Создать второй терминал
-4. Перейти в папку с фронтендом:
-    cd frontend
-5. Запустить React:
-    npm run dev
-6. Открыть сам сайт:
-    Local: http://localhost:5173/
-7. Прервать все процессы:
-    Cntrl + C - в каждом терминале
+1. Один раз создать окружение: `py -m venv .venv` и `pip install -r requirements.txt`
+2. Активировать виртуальное окружение: `.venv\Scripts\activate`
+3. Запустить API: `uvicorn src.ui.main:app --reload --port 8000`
+4. Во втором терминале перейти в `frontend` и запустить `npm run dev`
+5. Открыть http://localhost:5173/
+6. Остановить процессы: Ctrl+C в каждом терминале
+
+Модель: Ollama в Windows, `ollama pull qwen3:4b`. Сканы: Tesseract с языком `rus`.
