@@ -1,0 +1,80 @@
+{
+  "name": "Собрать задание",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "tz-build",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "id": "8d5b1a0e-6c4a-4f1e-9a11-0c5d2b7e4a10",
+      "name": "Принять JSON",
+      "webhookId": "b7e2c4d1-91aa-4c33-8d55-11a0c9e2f631"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/sessions/direct",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [280, 0],
+      "id": "2a9c7e44-1b08-4d77-93e2-55f0a1c8d902",
+      "name": "Собрать документ"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [560, 0],
+      "id": "c31f0ab2-77d4-4e18-b6a9-84e5d0c71f44",
+      "name": "Вернуть ответ"
+    }
+  ],
+  "connections": {
+    "Принять JSON": {
+      "main": [
+        [
+          {
+            "node": "Собрать документ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Собрать документ": {
+      "main": [
+        [
+          {
+            "node": "Вернуть ответ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

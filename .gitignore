@@ -153,6 +153,9 @@ activemq-data/
 .env
 .envrc
 .venv
+
+# Local sessions, uploads and generated documents
+/data/
 env/
 venv/
 ENV/
