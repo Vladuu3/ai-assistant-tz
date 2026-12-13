@@ -44,6 +44,27 @@ class MessageIn(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
 
+class ParseIn(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    session_id: str = Field(alias="sessionId")
+    filename: str = Field(min_length=1, max_length=180)
+    content_base64: str = Field(alias="contentBase64", min_length=1)
+
+
+class SessionIdIn(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    session_id: str = Field(alias="sessionId")
+
+
+class FacilitateIn(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    session_id: str = Field(alias="sessionId")
+    answer: str | None = Field(default=None, max_length=4000)
+
+
 class DirectIn(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -100,6 +121,7 @@ class SessionOut(BaseModel):
     excerpt: str
     has_document: bool = Field(alias="hasDocument")
     model_warning: str | None = Field(default=None, alias="modelWarning")
+    active_agent: str | None = Field(default=None, alias="activeAgent")
 
 
 class SessionSummary(BaseModel):

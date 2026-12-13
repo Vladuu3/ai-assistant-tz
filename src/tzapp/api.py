@@ -4,13 +4,27 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 
+from .agents import (
+    run_classifier,
+    run_detective,
+    run_document_chain,
+    run_documentalist,
+    run_facilitator,
+    run_minimizer,
+    run_parser,
+    run_structurer,
+    run_translator,
+)
 from .config import MAX_UPLOAD_BYTES
 from .db import init_db
 from .schemas import (
     DirectIn,
+    FacilitateIn,
     HealthOut,
     MessageIn,
+    ParseIn,
     SessionCreate,
+    SessionIdIn,
     SessionOut,
     SessionSummary,
 )
@@ -18,13 +32,11 @@ from .service import (
     SessionError,
     SessionNotFound,
     add_file,
-    add_message,
     analyze,
     create_direct,
     create_session,
     delete_session,
     document_path,
-    generate,
     get_session,
     health_flags,
     list_sessions,
@@ -83,13 +95,45 @@ def create_app() -> FastAPI:
     def analyze_session(session_id: str):
         return _run(lambda: analyze(session_id))
 
+    @app.post("/api/agents/parse", response_model=SessionOut)
+    def agent_parse(payload: ParseIn):
+        return _run(lambda: run_parser(payload.session_id, payload.filename, payload.content_base64))
+
+    @app.post("/api/agents/detective", response_model=SessionOut)
+    def agent_detective(payload: SessionIdIn):
+        return _run(lambda: run_detective(payload.session_id))
+
+    @app.post("/api/agents/classify", response_model=SessionOut)
+    def agent_classify(payload: SessionIdIn):
+        return _run(lambda: run_classifier(payload.session_id))
+
+    @app.post("/api/agents/facilitate", response_model=SessionOut)
+    def agent_facilitate(payload: FacilitateIn):
+        return _run(lambda: run_facilitator(payload.session_id, payload.answer))
+
+    @app.post("/api/agents/structure", response_model=SessionOut)
+    def agent_structure(payload: SessionIdIn):
+        return _run(lambda: run_structurer(payload.session_id))
+
+    @app.post("/api/agents/minimize", response_model=SessionOut)
+    def agent_minimize(payload: SessionIdIn):
+        return _run(lambda: run_minimizer(payload.session_id))
+
+    @app.post("/api/agents/translate", response_model=SessionOut)
+    def agent_translate(payload: SessionIdIn):
+        return _run(lambda: run_translator(payload.session_id))
+
+    @app.post("/api/agents/document", response_model=SessionOut)
+    def agent_document(payload: SessionIdIn):
+        return _run(lambda: run_documentalist(payload.session_id))
+
     @app.post("/api/sessions/{session_id}/messages", response_model=SessionOut)
     def answer(session_id: str, payload: MessageIn):
-        return _run(lambda: add_message(session_id, payload.text))
+        return _run(lambda: run_facilitator(session_id, payload.text))
 
     @app.post("/api/sessions/{session_id}/generate", response_model=SessionOut)
     def build(session_id: str):
-        return _run(lambda: generate(session_id))
+        return _run(lambda: run_document_chain(session_id))
 
     @app.get("/api/sessions/{session_id}/document")
     def download(session_id: str):

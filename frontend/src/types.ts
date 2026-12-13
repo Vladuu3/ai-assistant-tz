@@ -41,6 +41,7 @@ export interface Session {
   excerpt: string
   hasDocument: boolean
   modelWarning: string | null
+  activeAgent: string | null
 }
 
 export interface SessionSummary {

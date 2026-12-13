@@ -1,18 +1,44 @@
 services:
+  api:
+    build: .
+    container_name: tz_api
+    ports:
+      - "8000:8000"
+    environment:
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+      TZ_DATA_DIR: /data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - api_data:/data
+
+  ollama:
+    profiles: ["cpu-model"]
+    image: ollama/ollama
+    container_name: tz_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
   n8n:
     image: n8nio/n8n:latest
     container_name: tz_n8n
     ports:
       - "5678:5678"
     environment:
-      - N8N_BASIC_AUTH_ACTIVE=false
-      - N8N_SECURE_COOKIE=false
+      N8N_SECURE_COOKIE: "false"
+      N8N_CORS_ALLOW_ORIGIN: http://localhost:5173
+      WEBHOOK_URL: http://localhost:5678/
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - n8n_data:/home/node/.n8n
-      - ./src/n8n/workflows:/workflows
-    restart: unless-stopped
+    depends_on:
+      - api
 
 volumes:
+  api_data:
   n8n_data:
+  ollama_data:

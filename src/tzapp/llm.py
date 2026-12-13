@@ -62,6 +62,10 @@ def polish(slots: dict[str, str], parameters: list[dict], excerpt: str) -> dict[
     return {key: str(value).strip() for key, value in narrative.items()}
 
 
+def complete_json(system: str, user: str) -> dict:
+    return _complete_json(system, user)
+
+
 def _complete_json(system: str, user: str) -> dict:
     if not llm_enabled():
         raise LLMError(MODEL_UNAVAILABLE)
