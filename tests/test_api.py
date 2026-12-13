@@ -1,3 +1,4 @@
+import base64
 import io
 
 from docx import Document
@@ -98,6 +99,23 @@ def test_direct_endpoint_for_n8n(client):
     body = response.json()
     assert body["hasDocument"] is True
     assert {item["kind"] for item in body["parameters"]} >= {"temperature", "time"}
+
+
+def test_parser_and_detective_mark_the_active_agent(client):
+    session_id = client.post("/api/sessions", json={}).json()["id"]
+    parsed = client.post(
+        "/api/agents/parse",
+        json={
+            "sessionId": session_id,
+            "filename": "note.txt",
+            "contentBase64": base64.b64encode("Температура 80 °C".encode()).decode(),
+        },
+    )
+    assert parsed.status_code == 200
+    assert parsed.json()["activeAgent"] == "parser"
+    detective = client.post("/api/agents/detective", json={"sessionId": session_id})
+    assert detective.status_code == 200
+    assert detective.json()["activeAgent"] == "detective"
 
 
 def test_archive_and_delete(client):

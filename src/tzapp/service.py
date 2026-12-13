@@ -8,7 +8,7 @@ from pathlib import Path
 from .config import data_dir
 from .db import connection
 from .dialogue import QUESTIONS, DialogueError, DialogueState, apply_answer, prompt_for
-from .documents import build_docx, fallback_narrative
+from .documents import NARRATIVE_KEYS, build_docx, fallback_narrative
 from .llm import MODEL_UNAVAILABLE, LLMError, polish, suggest_from_text
 from .parameters import extract_parameters
 from .parsing import ParseError, extract_document
@@ -266,12 +266,15 @@ def _write_document(session_id: str, slots: dict[str, str]) -> None:
     with connection() as con:
         row = _row(con, session_id)
         parameters = json.loads(row["parameters_json"])
-    narrative = fallback_narrative(slots, parameters)
-    warning = ""
-    try:
-        narrative = polish(slots, parameters, _source_text(session_id)[:3000])
-    except LLMError as exc:
-        warning = str(exc) or MODEL_UNAVAILABLE
+        stored = json.loads(row["narrative_json"] or "{}")
+        warning = row["model_warning"] or ""
+    narrative = stored if _narrative_ready(stored) else fallback_narrative(slots, parameters)
+    if not _narrative_ready(stored):
+        try:
+            narrative = polish(slots, parameters, _source_text(session_id)[:3000])
+            warning = ""
+        except LLMError as exc:
+            warning = str(exc) or MODEL_UNAVAILABLE
     target = session_dir(session_id) / "tz.docx"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(build_docx(slots, narrative))
@@ -307,8 +310,9 @@ def _load(con, session_id: str) -> SessionOut:
     parameters = json.loads(row["parameters_json"])
     index = row["question_index"]
     current = None
-    if row["status"] == "interview" and index < len(QUESTIONS):
-        current = prompt_for(index, parameters)
+    if row["status"] == "interview":
+        spoken = [item["body"] for item in messages if item["role"] == "assistant"]
+        current = spoken[-1] if spoken else prompt_for(index, parameters)
     return SessionOut.model_validate(
         {
             "id": row["id"],
@@ -341,6 +345,7 @@ def _load(con, session_id: str) -> SessionOut:
             "excerpt": _source_text(session_id)[:400].strip(),
             "hasDocument": _file_ready(row["docx_path"]),
             "modelWarning": row["model_warning"] or None,
+            "activeAgent": (row["active_agent"] if "active_agent" in row.keys() else "") or None,  # noqa: SIM118
         }
     )
 
@@ -403,6 +408,10 @@ def _safe_name(filename: str) -> str:
 def _require_id(session_id: str) -> None:
     if not re.fullmatch(r"[0-9a-f]{32}", session_id or ""):
         raise SessionNotFound()
+
+
+def _narrative_ready(payload: dict) -> bool:
+    return all(isinstance(payload.get(key), str) and payload[key].strip() for key in NARRATIVE_KEYS)
 
 
 def _file_ready(path: str | None) -> bool:

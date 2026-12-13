@@ -13,11 +13,23 @@ const KIND: Record<ParameterKind, string> = {
   time: 'Время',
 }
 
+const AGENTS: { id: string; label: string }[] = [
+  { id: 'parser', label: 'Парсер' },
+  { id: 'detective', label: 'Детектив' },
+  { id: 'classifier', label: 'Классификатор' },
+  { id: 'facilitator', label: 'Фасилитатор' },
+  { id: 'structurer', label: 'Структурировщик' },
+  { id: 'minimizer', label: 'Минимайзер' },
+  { id: 'translator', label: 'Переводчик' },
+  { id: 'documentalist', label: 'Документалист' },
+]
+
 export function SessionPage() {
   const { id = '' } = useParams()
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState('')
   const [localError, setLocalError] = useState('')
+  const [waiting, setWaiting] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -25,6 +37,7 @@ export function SessionPage() {
     queryKey: ['session', id],
     queryFn: () => sessionApi.get(id),
     enabled: Boolean(id),
+    refetchInterval: waiting ? 1000 : false,
   })
 
   const refresh = (next: Session) => {
@@ -34,36 +47,36 @@ export function SessionPage() {
 
   const upload = useMutation({
     mutationFn: (file: File) => sessionApi.upload(id, file),
+    onMutate: () => setWaiting(true),
     onSuccess: (next) => {
       refresh(next)
       setLocalError('')
-      analyze.mutate()
     },
     onError: (error) => setLocalError(errorText(error)),
-  })
-
-  const analyze = useMutation({
-    mutationFn: () => sessionApi.analyze(id),
-    onSuccess: refresh,
+    onSettled: () => setWaiting(false),
   })
 
   const answer = useMutation({
     mutationFn: (text: string) => sessionApi.answer(id, text),
+    onMutate: () => setWaiting(true),
     onSuccess: (next) => {
       refresh(next)
       setDraft('')
       setLocalError('')
     },
     onError: (error) => setLocalError(errorText(error)),
+    onSettled: () => setWaiting(false),
   })
 
   const generate = useMutation({
     mutationFn: () => sessionApi.generate(id),
+    onMutate: () => setWaiting(true),
     onSuccess: (next) => {
       refresh(next)
       setLocalError('')
     },
     onError: (error) => setLocalError(errorText(error)),
+    onSettled: () => setWaiting(false),
   })
 
   useEffect(() => {
@@ -89,6 +102,22 @@ export function SessionPage() {
             Вопрос {Math.min(data.questionIndex + 1, data.questionCount)} из {data.questionCount}
           </Text>
           <Title order={2}>{data.title}</Title>
+          <Group gap="xs">
+            {AGENTS.map((agent) => (
+              <Badge
+                key={agent.id}
+                variant={data.activeAgent === agent.id ? 'filled' : 'light'}
+                color={data.activeAgent === agent.id ? 'copper' : 'ink'}
+              >
+                {agent.label}
+              </Badge>
+            ))}
+          </Group>
+          {waiting && (
+            <Text size="sm">
+              Сейчас работает: {AGENTS.find((agent) => agent.id === data.activeAgent)?.label || 'цепочка N8N'}
+            </Text>
+          )}
           <Progress value={progress} color="copper" />
         </Stack>
 
@@ -185,7 +214,6 @@ export function SessionPage() {
             <Button variant="default" loading={upload.isPending} onClick={() => fileRef.current?.click()}>
               Выбрать файл
             </Button>
-            {analyze.isPending && <Text size="sm">Модель читает документ…</Text>}
             {data.files.map((file) => (
               <Text key={file.filename} size="sm">
                 {file.filename} · {file.charCount} симв.

@@ -42,6 +42,15 @@ def init_db() -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(path) as connection:
         connection.executescript(SCHEMA)
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(sessions)")}
+        if "active_agent" not in columns:
+            connection.execute(
+                "ALTER TABLE sessions ADD COLUMN active_agent TEXT NOT NULL DEFAULT ''"
+            )
+        if "agent_json" not in columns:
+            connection.execute(
+                "ALTER TABLE sessions ADD COLUMN agent_json TEXT NOT NULL DEFAULT '{}'"
+            )
 
 
 @contextmanager
