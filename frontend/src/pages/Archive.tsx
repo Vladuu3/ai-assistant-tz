@@ -1,110 +1,98 @@
-import { Table, Title, Badge, Button, Group, Loader, Text } from '@mantine/core'
+import { Alert, Badge, Button, Group, Loader, Paper, Stack, Table, Text, Title } from '@mantine/core'
 import { modals } from '@mantine/modals'
 import { notifications } from '@mantine/notifications'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { tzApi } from '../api/tz'
-import type { Tz } from '../types'
-import { TzForm } from '../components/TzForm'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
+import { documentUrl, errorText, sessionApi } from '../api/sessions'
+import type { Status } from '../types'
 
-const priorityColor: Record<Tz['priority'], string> = {
-  low: 'gray',
-  medium: 'blue',
-  high: 'red',
+const STATUS: Record<Status, { label: string; color: string }> = {
+  interview: { label: 'Сбор ответов', color: 'ink' },
+  ready: { label: 'Можно собирать', color: 'copper' },
+  generated: { label: 'Документ готов', color: 'teal' },
 }
 
 export function Archive() {
-  const qc = useQueryClient()
-  const [editing, setEditing] = useState<Tz | null>(null)
-
-  const { data, isLoading } = useQuery({
-    queryKey: ['tz'],
-    queryFn: tzApi.list,
-  })
-
-  const update = useMutation({
-    mutationFn: ({ id, data }: { id: number; data: any }) =>
-      tzApi.update(id, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tz'] })
-      setEditing(null)
-      notifications.show({ message: 'Обновлено', color: 'green' })
-    },
-  })
-
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const sessions = useQuery({ queryKey: ['sessions'], queryFn: sessionApi.list })
   const remove = useMutation({
-    mutationFn: (id: number) => tzApi.remove(id),
+    mutationFn: (id: string) => sessionApi.remove(id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['tz'] })
-      notifications.show({ message: 'Удалено', color: 'red' })
+      queryClient.invalidateQueries({ queryKey: ['sessions'] })
+      notifications.show({ message: 'Сессия удалена', color: 'ink' })
     },
   })
 
-  const confirmDelete = (id: number) =>
+  const confirmDelete = (id: string) =>
     modals.openConfirmModal({
-      title: 'Удалить заявку?',
-      children: <Text>Действие необратимо.</Text>,
+      title: 'Удалить сессию?',
+      children: <Text size="sm">Файл задания и загруженные документы этой сессии будут удалены с компьютера.</Text>,
       labels: { confirm: 'Удалить', cancel: 'Отмена' },
       confirmProps: { color: 'red' },
       onConfirm: () => remove.mutate(id),
     })
 
-  if (isLoading) return <Loader mt="xl" />
+  if (sessions.isLoading) return <Loader mt="xl" color="copper" />
+  if (sessions.isError) return <Alert color="red" mt="xl">{errorText(sessions.error)}</Alert>
 
   return (
-    <>
-      <Title order={2} mb="md">Архив технических заданий</Title>
+    <Stack gap="lg" mt="md">
+      <Group justify="space-between">
+        <Title order={2}>Архив заданий</Title>
+        <Button onClick={() => navigate('/')}>Новое задание</Button>
+      </Group>
 
-      <Table striped highlightOnHover>
-        <Table.Thead>
-          <Table.Tr>
-            <Table.Th>ID</Table.Th>
-            <Table.Th>Процесс</Table.Th>
-            <Table.Th>URL</Table.Th>
-            <Table.Th>Приоритет</Table.Th>
-            <Table.Th>Дата</Table.Th>
-            <Table.Th />
-          </Table.Tr>
-        </Table.Thead>
-        <Table.Tbody>
-          {data?.map(tz => (
-            <Table.Tr key={tz.id}>
-              <Table.Td>{tz.id}</Table.Td>
-              <Table.Td>{tz.processName}</Table.Td>
-              <Table.Td>{tz.targetUrl}</Table.Td>
-              <Table.Td>
-                <Badge color={priorityColor[tz.priority]}>{tz.priority}</Badge>
-              </Table.Td>
-              <Table.Td>{tz.createdAt}</Table.Td>
-              <Table.Td>
-                <Group gap="xs">
-                  <Button size="xs" onClick={() => setEditing(tz)}>
-                    Изменить
-                  </Button>
-                  <Button
-                    size="xs"
-                    color="red"
-                    variant="light"
-                    onClick={() => confirmDelete(tz.id)}
-                  >
-                    Удалить
-                  </Button>
-                </Group>
-              </Table.Td>
-            </Table.Tr>
-          ))}
-        </Table.Tbody>
-      </Table>
-
-      {editing && (
-        <TzForm
-          initial={editing}
-          loading={update.isPending}
-          onSubmit={data => update.mutate({ id: editing.id, data })}
-          onCancel={() => setEditing(null)}
-          title={`Редактировать #${editing.id}`}
-        />
+      {!sessions.data?.length && (
+        <Paper p="xl" style={{ background: 'rgba(255,255,255,0.75)' }}>
+          <Text>Пока нет сессий. Начните задание с главной страницы.</Text>
+        </Paper>
       )}
-    </>
+
+      {!!sessions.data?.length && (
+        <Paper style={{ background: 'rgba(255,255,255,0.8)', overflow: 'auto' }}>
+          <Table striped highlightOnHover>
+            <Table.Thead>
+              <Table.Tr>
+                <Table.Th>Название</Table.Th>
+                <Table.Th>Статус</Table.Th>
+                <Table.Th>Файлы</Table.Th>
+                <Table.Th>Дата</Table.Th>
+                <Table.Th />
+              </Table.Tr>
+            </Table.Thead>
+            <Table.Tbody>
+              {sessions.data.map((session) => (
+                <Table.Tr key={session.id}>
+                  <Table.Td>{session.title}</Table.Td>
+                  <Table.Td>
+                    <Badge color={STATUS[session.status].color} variant="light">
+                      {STATUS[session.status].label}
+                    </Badge>
+                  </Table.Td>
+                  <Table.Td>{session.fileCount}</Table.Td>
+                  <Table.Td>{session.createdAt.replace('T', ' ').replace('Z', '')}</Table.Td>
+                  <Table.Td>
+                    <Group gap="xs" justify="flex-end">
+                      <Button size="xs" variant="default" onClick={() => navigate(`/session/${session.id}`)}>
+                        Открыть
+                      </Button>
+                      {session.hasDocument && (
+                        <Button size="xs" component="a" href={documentUrl(session.id)}>
+                          DOCX
+                        </Button>
+                      )}
+                      <Button size="xs" color="red" variant="light" onClick={() => confirmDelete(session.id)}>
+                        Удалить
+                      </Button>
+                    </Group>
+                  </Table.Td>
+                </Table.Tr>
+              ))}
+            </Table.Tbody>
+          </Table>
+        </Paper>
+      )}
+    </Stack>
   )
 }

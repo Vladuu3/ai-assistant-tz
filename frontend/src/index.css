@@ -1,0 +1,28 @@
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: #1c2430;
+  background-color: #f3efe4;
+  background-image:
+    linear-gradient(rgba(31, 78, 95, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(31, 78, 95, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(260px, 0.9fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .workspace {
+    grid-template-columns: 1fr;
+  }
+}

@@ -8,8 +8,10 @@ import { ModalsProvider } from '@mantine/modals'
 
 import '@mantine/core/styles.css'
 import '@mantine/notifications/styles.css'
+import './index.css'
 
 import App from './App'
+import { theme } from './theme'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,7 +22,7 @@ const queryClient = new QueryClient({
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={queryClient}>
-      <MantineProvider defaultColorScheme="dark">
+      <MantineProvider theme={theme} defaultColorScheme="light" forceColorScheme="light">
         <ModalsProvider>
           <Notifications position="top-right" />
           <BrowserRouter>
